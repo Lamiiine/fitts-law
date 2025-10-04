@@ -119,6 +119,15 @@ var fittsTest = {
 	currentDataSet: 0,
 	dataCnt: 0,
 	
+	// NEW: Trial tracking
+	totalTrials: 0,
+	maxTrials: 40,
+	trialCompleted: false,
+	googleSheetsUrl: '', // Will be set from UI or config
+	
+	// NEW: Participant data
+	participantData: {},
+	
 	colour: d3.scale.category10(),
 	
 	sumID: 0,
@@ -236,6 +245,16 @@ var fittsTest = {
 							   hit: {x: x, y: y, t: (new Date).getTime()}});
 			this.removeTarget();
 
+			// NEW: Increment trial counter
+			this.totalTrials++;
+			this.updateTrialCounter();
+
+			// NEW: Check if we've reached the limit
+			if (this.totalTrials >= this.maxTrials && !this.trialCompleted) {
+				this.completeExperiment();
+				return;
+			}
+
 			if (this.isoParams.randomize && this.currentCount >= this.isoPositions.length) {
 				this.randomizeParams();
 				this.currentCount = 0;
@@ -313,8 +332,16 @@ var fittsTest = {
 			var dist = distance(data.target, data.start);
 			var id = shannon(dist, data.target.w);
 
-			this.data[this.currentDataSet].data.push({time: dt, distance: data.target.distance, width: data.target.w, hit: data.hit,
-				start: data.start, target: data.target, path: data.path});
+			this.data[this.currentDataSet].data.push({
+				time: dt, 
+				distance: data.target.distance, 
+				width: data.target.w, 
+				hit: data.hit,
+				start: data.start, 
+				target: data.target, 
+				path: data.path,
+				ID: id  // Store the basic Index of Difficulty
+			});
 
 			scatterGroup.append('circle')
 				.attr('class', 'cat' + this.currentDataSet)
@@ -1196,3 +1223,216 @@ $('#addDataSetButton').click(function() {
 	fittsTest.addDataSet();
 	fittsTest.active = false;
 });
+
+// Form handling
+$('#startExperiment').click(function() {
+	// Validate consent
+	if (!$('#consentCheck').is(':checked')) {
+		alert('Please read and accept the informed consent to participate.');
+		return;
+	}
+	
+	// Validate required fields
+	var ageRange = $('#ageRange').val();
+	var handedness = $('#handedness').val();
+	var deviceType = $('input[name="deviceType"]:checked').val();
+	var deviceExperience = $('#deviceExperience').val();
+	var computerUsage = $('#computerUsage').val();
+	var devicePreference = $('input[name="devicePreference"]:checked').val();
+	
+	if (!ageRange || !handedness || !deviceType || !deviceExperience || !computerUsage || !devicePreference) {
+		alert('Please fill in all required fields (marked with *)');
+		return;
+	}
+	
+	// Generate or get participant ID
+	var participantId = $('#participantId').val().trim();
+	if (!participantId) {
+		participantId = 'P' + Date.now().toString().slice(-8);
+	}
+	
+	// Store participant data
+	fittsTest.participantData = {
+		participantId: participantId,
+		ageRange: ageRange,
+		handedness: handedness,
+		gender: $('#gender').val() || 'Not specified',
+		deviceType: deviceType,
+		deviceExperience: deviceExperience,
+		computerUsage: computerUsage,
+		devicePreference: devicePreference,
+		startTime: new Date().toISOString(),
+		userAgent: navigator.userAgent
+	};
+	
+	// Store Google Sheets URL from config
+	fittsTest.googleSheetsUrl = (typeof CONFIG !== 'undefined' && CONFIG.GOOGLE_SHEETS_URL) ? CONFIG.GOOGLE_SHEETS_URL : '';
+	
+	// Display participant info
+	$('#displayParticipantId').text(participantId);
+	$('#displayDeviceType').text(deviceType);
+	
+	// Hide form popup, show experiment
+	$('#studyForm').addClass('hidden');
+	$('#experimentContent').css({
+		'opacity': '1',
+		'filter': 'none',
+		'pointer-events': 'auto'
+	});
+});
+
+// NEW: Update trial counter display
+fittsTest.updateTrialCounter = function() {
+	d3.select('#trialCounter').text(this.totalTrials + ' / ' + this.maxTrials);
+	
+	// Update progress bar
+	var progress = (this.totalTrials / this.maxTrials) * 100;
+	d3.select('#trialProgress')
+		.style('width', progress + '%');
+};
+
+// NEW: Complete experiment and send data
+fittsTest.completeExperiment = function() {
+	this.trialCompleted = true;
+	this.active = false;
+	this.removeTarget();
+	
+	// Disable the test area
+	testAreaSVG.style('pointer-events', 'none')
+		.style('opacity', 0.5);
+		
+	// Show completion message
+	d3.select('body').append('div')
+		.attr('class', 'completion-msg')
+		.html('<h2>Experiment Complete!</h2><p>Thank you for participating. Your data is being sent...</p>')
+		.style('position', 'fixed')
+		.style('top', '50%')
+		.style('left', '50%')
+		.style('transform', 'translate(-50%, -50%)')
+		.style('background', 'white')
+		.style('padding', '30px')
+		.style('border', '2px solid #333')
+		.style('border-radius', '10px')
+		.style('box-shadow', '0 4px 6px rgba(0,0,0,0.1)')
+		.style('z-index', '9999')
+		.style('text-align', 'center');
+		
+	// Send data to Google Sheets
+	this.sendToGoogleSheets();
+};
+
+// NEW: Prepare and send data to Google Sheets
+fittsTest.sendToGoogleSheets = function() {
+	var self = this;
+	
+	// First, update plots to calculate IDe and Throughput
+	this.updatePlots(this);
+	
+	// Prepare data for sending
+	var exportData = [];
+	
+	for (var key in this.data) {
+		var dataset = this.data[key];
+		for (var i = 0; i < dataset.data.length; i++) {
+			var trial = dataset.data[i];
+			exportData.push({
+				dataSet: key,
+				trialNumber: i + 1,
+				time: trial.time,
+				distance: trial.distance,
+				width: trial.width,
+				startX: trial.start.x,
+				startY: trial.start.y,
+				targetX: trial.target.x,
+				targetY: trial.target.y,
+				hitX: trial.hit.x,
+				hitY: trial.hit.y,
+				timestamp: new Date().toISOString(),
+				// Include calculated metrics
+				ID: trial.ID || null,  // Basic Index of Difficulty
+				IDe: trial.IDe || null,  // Effective Index of Difficulty
+				throughput: trial.throughput || null
+			});
+		}
+	}
+	
+	// Get Google Sheets Web App URL
+	var sheetsUrl = this.googleSheetsUrl;
+	
+	if (!sheetsUrl) {
+		d3.select('.completion-msg')
+			.html('<h2>Experiment Complete!</h2><p style="color: red;">No Google Sheets URL provided. Please configure the URL to send data.</p><button onclick="fittsTest.downloadDataAsCSV()">Download as CSV</button>');
+		return;
+	}
+	
+	// Send to Google Sheets
+	fetch(sheetsUrl, {
+		method: 'POST',
+		mode: 'no-cors',
+		headers: {
+			'Content-Type': 'application/json',
+		},
+		body: JSON.stringify({
+			participant: this.participantData,
+			trials: exportData,
+			sessionId: this.generateSessionId(),
+			completedAt: new Date().toISOString()
+		})
+	})
+	.then(function() {
+		d3.select('.completion-msg')
+			.html('<h2>Success!</h2><p style="color: green;">Your data has been submitted. Thank you!</p><button onclick="location.reload()">Start New Session</button>');
+	})
+	.catch(function(error) {
+		console.error('Error sending data:', error);
+		d3.select('.completion-msg')
+			.html('<h2>Submission Error</h2><p style="color: red;">There was an error sending your data. Please download it instead.</p><button onclick="fittsTest.downloadDataAsCSV()">Download as CSV</button>');
+	});
+};
+
+// NEW: Generate unique session ID
+fittsTest.generateSessionId = function() {
+	return 'session_' + Date.now() + '_' + Math.random().toString(36).substr(2, 9);
+};
+
+// NEW: Fallback - Download data as CSV
+fittsTest.downloadDataAsCSV = function() {
+	// First, update plots to calculate IDe and Throughput
+	this.updatePlots(this);
+	
+	var csv = 'DataSet,TrialNumber,Time(ms),Distance(px),Width(px),StartX,StartY,TargetX,TargetY,HitX,HitY,ID,IDe,Throughput\n';
+	
+	for (var key in this.data) {
+		var dataset = this.data[key];
+		for (var i = 0; i < dataset.data.length; i++) {
+			var trial = dataset.data[i];
+			csv += [
+				key,
+				i + 1,
+				trial.time,
+				trial.distance,
+				trial.width,
+				trial.start.x.toFixed(2),
+				trial.start.y.toFixed(2),
+				trial.target.x.toFixed(2),
+				trial.target.y.toFixed(2),
+				trial.hit.x.toFixed(2),
+				trial.hit.y.toFixed(2),
+				trial.ID ? trial.ID.toFixed(3) : '',
+				trial.IDe ? trial.IDe.toFixed(3) : '',
+				trial.throughput ? trial.throughput.toFixed(3) : ''
+			].join(',') + '\n';
+		}
+	}
+	
+	// Create download link
+	var blob = new Blob([csv], { type: 'text/csv' });
+	var url = window.URL.createObjectURL(blob);
+	var a = document.createElement('a');
+	a.href = url;
+	a.download = 'fitts-law-data-' + Date.now() + '.csv';
+	document.body.appendChild(a);
+	a.click();
+	document.body.removeChild(a);
+	window.URL.revokeObjectURL(url);
+}

@@ -44,7 +44,7 @@ strong {
 	font-size: 0.8em;
 }
 
-div.2ndRow {
+.secondRow {
 	margin-top: 20px;
 }
 
@@ -150,4 +150,230 @@ path {
 circle.iso {
 	fill: #ddd;
 	opacity: 0.5;
+}
+
+/* Form Styles - Override reset.css and grid system */
+#studyForm {
+	position: fixed !important;
+	top: 0 !important;
+	left: 0 !important;
+	right: 0 !important;
+	bottom: 0 !important;
+	width: 100vw !important;
+	height: 100vh !important;
+	margin: 0 !important;
+	padding: 0 !important;
+	background: rgba(0, 0, 0, 0.85) !important;
+	backdrop-filter: blur(5px) !important;
+	-webkit-backdrop-filter: blur(5px) !important;
+	display: flex !important;
+	visibility: visible !important;
+	justify-content: center !important;
+	align-items: center !important;
+	z-index: 10000 !important;
+	overflow-y: auto !important;
+	animation: fadeIn 0.3s ease-in;
+	box-sizing: border-box !important;
+	transition: opacity 0.4s ease-out, visibility 0.4s ease-out !important;
+}
+
+#studyForm.hidden {
+	opacity: 0 !important;
+	visibility: hidden !important;
+	pointer-events: none !important;
+}
+
+@keyframes fadeIn {
+	from { opacity: 0; }
+	to { opacity: 1; }
+}
+
+#studyForm .form-container {
+	background: white !important;
+	padding: 40px !important;
+	border-radius: 15px !important;
+	max-width: 700px !important;
+	width: 90% !important;
+	max-height: 90vh !important;
+	margin: 20px auto !important;
+	overflow-y: auto !important;
+	box-shadow: 0 10px 50px rgba(0,0,0,0.5) !important;
+	animation: slideUp 0.4s ease-out !important;
+	position: relative !important;
+}
+
+@keyframes slideUp {
+	from {
+		transform: translateY(50px);
+		opacity: 0;
+	}
+	to {
+		transform: translateY(0);
+		opacity: 1;
+	}
+}
+
+#studyForm .form-container h1 {
+	font-size: 1.8em !important;
+	margin-bottom: 20px !important;
+	margin-top: 0 !important;
+	color: #333 !important;
+	text-align: left !important;
+}
+
+#studyForm .form-container h2 {
+	font-size: 1.3em !important;
+	margin-top: 25px !important;
+	margin-bottom: 15px !important;
+	color: #444 !important;
+	border-bottom: 2px solid #4CAF50 !important;
+	padding-bottom: 5px !important;
+	text-align: left !important;
+}
+
+#studyForm .form-section {
+	margin-bottom: 30px !important;
+	text-align: left !important;
+}
+
+#studyForm .form-section p {
+	margin-bottom: 10px !important;
+	line-height: 1.6 !important;
+	text-align: left !important;
+}
+
+#studyForm .form-section ul {
+	margin-left: 20px !important;
+	margin-bottom: 15px !important;
+	line-height: 1.8 !important;
+	list-style: disc !important;
+	padding-left: 20px !important;
+}
+
+#studyForm .form-section ul li {
+	margin-bottom: 5px !important;
+}
+
+#studyForm .form-group {
+	margin-bottom: 20px !important;
+	text-align: left !important;
+}
+
+#studyForm .form-group label {
+	display: block !important;
+	margin-bottom: 8px !important;
+	font-weight: 600 !important;
+	color: #333 !important;
+	text-align: left !important;
+}
+
+#studyForm .required {
+	color: #d32f2f !important;
+	font-weight: bold !important;
+}
+
+#studyForm .form-group input[type="text"],
+#studyForm .form-group select {
+	width: 100% !important;
+	padding: 10px !important;
+	border: 1px solid #ccc !important;
+	border-radius: 5px !important;
+	font-size: 14px !important;
+	font-family: 'Open Sans', sans-serif !important;
+	box-sizing: border-box !important;
+	display: block !important;
+}
+
+#studyForm .form-group input[type="text"]:focus,
+#studyForm .form-group select:focus {
+	outline: none !important;
+	border-color: #4CAF50 !important;
+	box-shadow: 0 0 5px rgba(76, 175, 80, 0.3) !important;
+}
+
+#studyForm .radio-group {
+	margin-top: 10px !important;
+	text-align: left !important;
+}
+
+#studyForm .radio-container,
+#studyForm .checkbox-container {
+	display: block !important;
+	position: relative !important;
+	padding-left: 30px !important;
+	margin-bottom: 12px !important;
+	cursor: pointer !important;
+	font-size: 14px !important;
+	user-select: none !important;
+	line-height: 1.6 !important;
+	text-align: left !important;
+}
+
+#studyForm .radio-container input[type="radio"],
+#studyForm .checkbox-container input[type="checkbox"] {
+	position: absolute !important;
+	left: 0 !important;
+	top: 2px !important;
+	width: 18px !important;
+	height: 18px !important;
+	opacity: 1 !important;
+	cursor: pointer !important;
+	margin: 0 !important;
+}
+
+#studyForm .radio-container span,
+#studyForm .checkbox-container span {
+	padding-left: 5px !important;
+	display: inline !important;
+}
+
+#studyForm .form-actions {
+	margin-top: 30px !important;
+	text-align: center !important;
+}
+
+#studyForm .btn-primary {
+	background-color: #4CAF50 !important;
+	color: white !important;
+	border: none !important;
+	padding: 15px 40px !important;
+	font-size: 16px !important;
+	font-weight: 600 !important;
+	border-radius: 5px !important;
+	cursor: pointer !important;
+	transition: background-color 0.3s !important;
+	display: inline-block !important;
+}
+
+#studyForm .btn-primary:hover {
+	background-color: #45a049 !important;
+}
+
+#studyForm .btn-primary:disabled {
+	background-color: #ccc !important;
+	cursor: not-allowed !important;
+}
+
+div.completion-msg {
+	font-family: 'Open Sans', sans-serif;
+}
+
+div.completion-msg h2 {
+	margin-top: 0;
+	color: #333;
+}
+
+div.completion-msg button {
+	margin-top: 20px;
+	background-color: #4CAF50;
+	color: white;
+	border: none;
+	padding: 10px 30px;
+	font-size: 14px;
+	border-radius: 5px;
+	cursor: pointer;
+}
+
+div.completion-msg button:hover {
+	background-color: #45a049;
 }

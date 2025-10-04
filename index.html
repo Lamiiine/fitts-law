@@ -3,6 +3,9 @@
 	<head>
 		<meta http-equiv="Content-Type" content="text/html;charset=utf-8">
 		<meta name="viewport" content="width=device-width, initial-scale=1.0">
+		<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+		<meta http-equiv="Pragma" content="no-cache">
+		<meta http-equiv="Expires" content="0">
 		<title>Fitts's Law Study - Mouse vs Touchpad</title>
 		<script type="text/javascript" src="d3/d3.v2.js"></script>
 		<script type="text/javascript" src="d3/lib/jquery/jquery.min.js"></script>
@@ -64,14 +67,15 @@
 					<h2>Informed Consent</h2>
 					<p>
 						This study investigates the performance differences between mouse and touchpad input devices using Fitts's Law. 
-						You will complete 40 target selection tasks. The study takes approximately 5-7 minutes.
+						You will complete <strong>20 trials with one device, then 20 trials with another device</strong> (40 trials total). 
+						The study takes approximately 8-10 minutes.
 					</p>
 					<p><strong>What we collect:</strong></p>
 					<ul>
 						<li>Age range and hand dominance (anonymous)</li>
-						<li>Device type and experience level</li>
-						<li>Pointing accuracy and speed data</li>
-						<li>Mouse movement paths</li>
+						<li>Experience level with both mouse and touchpad</li>
+						<li>Pointing accuracy and speed data for each device</li>
+						<li>Mouse/touchpad movement paths</li>
 					</ul>
 					<p><strong>Your rights:</strong></p>
 					<ul>
@@ -128,29 +132,67 @@
 				</div>
 
 				<div class="form-section">
-					<h2>Device Information</h2>
+					<h2>Device Information - Within-Subject Study</h2>
 					
+					<div class="form-group" style="background: #fffbcc; padding: 15px; border-radius: 5px; margin-bottom: 20px;">
+						<p style="margin: 0; font-weight: bold; color: #856404;">
+							⚠️ Important: This study uses a within-subject design. You will complete:
+						</p>
+						<ul style="margin: 10px 0 0 20px; color: #856404;">
+							<li><strong>20 trials with one input device</strong></li>
+							<li><strong>20 trials with the other input device</strong></li>
+						</ul>
+						<p style="margin: 10px 0 0 0; color: #856404;">
+							Please ensure you have access to both a <strong>mouse</strong> and a <strong>touchpad</strong> before starting.
+						</p>
+					</div>
+
 					<div class="form-group">
-						<label>Which input device are you using RIGHT NOW? <span class="required">*</span></label>
+						<label>Do you have access to BOTH a mouse and a touchpad? <span class="required">*</span></label>
 						<div class="radio-group">
 							<label class="radio-container">
-								<input type="radio" name="deviceType" value="Mouse" required>
-								<span>🖱️ Mouse (external or built-in)</span>
+								<input type="radio" name="hasAccessToBoth" value="Yes" required>
+								<span>✅ Yes, I have both available</span>
 							</label>
 							<label class="radio-container">
-								<input type="radio" name="deviceType" value="Touchpad" required>
-								<span>👆 Touchpad/Trackpad</span>
+								<input type="radio" name="hasAccessToBoth" value="No" required>
+								<span>❌ No, I only have one device</span>
+							</label>
+						</div>
+						<p id="deviceAccessWarning" style="display: none; color: red; margin-top: 10px; font-weight: bold;">
+							⚠️ This study requires both devices. Please obtain both before continuing.
+						</p>
+					</div>
+					
+					<div class="form-group">
+						<label>Which input device will you use FIRST? <span class="required">*</span></label>
+						<div class="radio-group">
+							<label class="radio-container">
+								<input type="radio" name="deviceOrder" value="Mouse-First" required>
+								<span>🖱️ Start with Mouse (then switch to Touchpad)</span>
 							</label>
 							<label class="radio-container">
-								<input type="radio" name="deviceType" value="Other" required>
-								<span>Other (trackball, stylus, etc.)</span>
+								<input type="radio" name="deviceOrder" value="Touchpad-First" required>
+								<span>👆 Start with Touchpad (then switch to Mouse)</span>
 							</label>
 						</div>
 					</div>
 
 					<div class="form-group">
-						<label for="deviceExperience">How long have you been using this device type? <span class="required">*</span></label>
-						<select id="deviceExperience" required>
+						<label for="mouseExperience">Mouse Experience: <span class="required">*</span></label>
+						<select id="mouseExperience" required>
+							<option value="">Select...</option>
+							<option value="<6months">Less than 6 months</option>
+							<option value="6months-1year">6 months - 1 year</option>
+							<option value="1-3years">1-3 years</option>
+							<option value="3-5years">3-5 years</option>
+							<option value="5+years">More than 5 years</option>
+						</select>
+					</div>
+
+					<div class="form-group">
+						<label for="touchpadExperience">Touchpad Experience: <span class="required">*</span></label>
+						<select id="touchpadExperience" required>
 							<option value="">Select...</option>
 							<option value="<6months">Less than 6 months</option>
 							<option value="6months-1year">6 months - 1 year</option>
@@ -201,15 +243,17 @@
 			<!-- Participant Info Display -->
 			<div style="position: fixed; top: 10px; right: 10px; background: white; padding: 10px; border: 1px solid #ccc; border-radius: 5px; font-size: 12px; z-index: 1000;">
 				<strong>Participant:</strong> <span id="displayParticipantId"></span><br>
-				<strong>Device:</strong> <span id="displayDeviceType"></span>
+				<strong>Current Phase:</strong> <span id="displayPhase"></span><br>
+				<strong>Current Device:</strong> <span id="displayCurrentDevice" style="font-weight: bold; color: #2196F3;"></span>
 			</div>
 
 			<div class="container_12">
 				<h1 class="prefix_1 grid_9">Fitts's Law Performance Test</h1>
 				<div class="prefix_1 grid_7">
-					<p class="note">
+					<p class="note" id="experimentInstructions">
 						<strong>Instructions:</strong> Click the red circles as quickly and accurately as possible. 
-						Complete 40 trials. Try to minimize errors while maintaining speed.
+						You will complete 20 trials with your first device, then switch and complete 20 trials with your second device.
+						Try to minimize errors while maintaining speed.
 					</p>
 				</div>
 
@@ -225,7 +269,8 @@
 					<!-- Trial Counter Display -->
 					<div style="background: #f0f0f0; padding: 10px; margin-bottom: 15px; border-radius: 5px;">
 						<p style="margin: 0 0 5px 0; font-weight: bold;">Progress:</p>
-						<p id="trialCounter" style="margin: 0 0 5px 0; font-size: 18px; color: #333;">0 / 40</p>
+						<p id="phaseLabel" style="margin: 0 0 5px 0; font-size: 14px; color: #2196F3; font-weight: bold;">Phase 1 of 2</p>
+						<p id="trialCounter" style="margin: 0 0 5px 0; font-size: 18px; color: #333;">0 / 20</p>
 						<div style="background: #ddd; height: 20px; border-radius: 10px; overflow: hidden;">
 							<div id="trialProgress" style="background: #4CAF50; height: 100%; width: 0%; transition: width 0.3s;"></div>
 						</div>
@@ -285,8 +330,9 @@
 	</div>
 </div>
 
-		<script type="text/javascript" src="config.js"></script>
-		<script type="text/javascript" src="fitts-law.js"></script>
+		<script type="text/javascript" src="config.js?v=20250104"></script>
+		<script type="text/javascript" src="fitts-law.js?v=20250104"></script>
 
 	</body>
 </html>
+

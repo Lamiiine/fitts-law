@@ -121,9 +121,16 @@ var fittsTest = {
 	
 	// NEW: Trial tracking
 	totalTrials: 0,
-	maxTrials: 40,
+	maxTrials: 20, // Reduced to 20 per phase (within-subject design)
 	trialCompleted: false,
 	googleSheetsUrl: '', // Will be set from UI or config
+	
+	// NEW: Within-subject design tracking
+	currentPhase: 1, // Phase 1 or 2
+	currentDevice: '', // Current input device being used
+	firstDevice: '', // First device in order
+	secondDevice: '', // Second device in order
+	deviceOrder: '', // 'Mouse-First' or 'Touchpad-First'
 	
 	// NEW: Participant data
 	participantData: {},
@@ -249,8 +256,14 @@ var fittsTest = {
 			this.totalTrials++;
 			this.updateTrialCounter();
 
-			// NEW: Check if we've reached the limit
-			if (this.totalTrials >= this.maxTrials && !this.trialCompleted) {
+			// NEW: Check if we've reached the phase limit (20 trials)
+			if (this.totalTrials >= this.maxTrials && this.currentPhase === 1) {
+				this.showDeviceSwitchScreen();
+				return;
+			}
+			
+			// NEW: Check if we've completed both phases
+			if (this.totalTrials >= this.maxTrials && this.currentPhase === 2) {
 				this.completeExperiment();
 				return;
 			}
@@ -332,16 +345,20 @@ var fittsTest = {
 			var dist = distance(data.target, data.start);
 			var id = shannon(dist, data.target.w);
 
-			this.data[this.currentDataSet].data.push({
-				time: dt, 
-				distance: data.target.distance, 
-				width: data.target.w, 
-				hit: data.hit,
-				start: data.start, 
-				target: data.target, 
-				path: data.path,
-				ID: id  // Store the basic Index of Difficulty
-			});
+		this.data[this.currentDataSet].data.push({
+			time: dt, 
+			distance: data.target.distance, 
+			width: data.target.w, 
+			hit: data.hit,
+			start: data.start, 
+			target: data.target, 
+			path: data.path,
+			ID: id,  // Store the basic Index of Difficulty
+			// NEW: Within-subject tracking
+			inputDevice: this.currentDevice,
+			phase: this.currentPhase,
+			trialInPhase: this.totalTrials
+		});
 
 			scatterGroup.append('circle')
 				.attr('class', 'cat' + this.currentDataSet)
@@ -447,9 +464,16 @@ var fittsTest = {
 		this.data[num] = {data: [], colour: colour};
 		
 		this.currentDataSet = num
+		
+		// NEW: Label datasets by device for clarity
+		var datasetLabel = 'Data Set ' + num;
+		if (this.currentDevice) {
+			datasetLabel = 'Phase ' + this.currentPhase + ': ' + this.currentDevice;
+		}
+		
 		var div = d3.select('#dataSets').append('div')
 			.attr('id', 'dataSet' + num)
-			.text('Data Set ' + num + ' ')
+			.text(datasetLabel + ' ')
 			.style('background-color', colour);
 		
 		var buttonID ='removeDataSet' + num;
@@ -1235,13 +1259,23 @@ $('#startExperiment').click(function() {
 	// Validate required fields
 	var ageRange = $('#ageRange').val();
 	var handedness = $('#handedness').val();
-	var deviceType = $('input[name="deviceType"]:checked').val();
-	var deviceExperience = $('#deviceExperience').val();
+	var hasAccessToBoth = $('input[name="hasAccessToBoth"]:checked').val();
+	var deviceOrder = $('input[name="deviceOrder"]:checked').val();
+	var mouseExperience = $('#mouseExperience').val();
+	var touchpadExperience = $('#touchpadExperience').val();
 	var computerUsage = $('#computerUsage').val();
 	var devicePreference = $('input[name="devicePreference"]:checked').val();
 	
-	if (!ageRange || !handedness || !deviceType || !deviceExperience || !computerUsage || !devicePreference) {
+	if (!ageRange || !handedness || !hasAccessToBoth || !deviceOrder || 
+	    !mouseExperience || !touchpadExperience || !computerUsage || !devicePreference) {
 		alert('Please fill in all required fields (marked with *)');
+		return;
+	}
+	
+	// Check device access
+	if (hasAccessToBoth === 'No') {
+		alert('This study requires access to both a mouse and a touchpad. Please obtain both devices before continuing.');
+		$('#deviceAccessWarning').show();
 		return;
 	}
 	
@@ -1251,14 +1285,28 @@ $('#startExperiment').click(function() {
 		participantId = 'P' + Date.now().toString().slice(-8);
 	}
 	
+	// Determine device order
+	fittsTest.deviceOrder = deviceOrder;
+	if (deviceOrder === 'Mouse-First') {
+		fittsTest.firstDevice = 'Mouse';
+		fittsTest.secondDevice = 'Touchpad';
+	} else {
+		fittsTest.firstDevice = 'Touchpad';
+		fittsTest.secondDevice = 'Mouse';
+	}
+	fittsTest.currentDevice = fittsTest.firstDevice;
+	
 	// Store participant data
 	fittsTest.participantData = {
 		participantId: participantId,
 		ageRange: ageRange,
 		handedness: handedness,
 		gender: $('#gender').val() || 'Not specified',
-		deviceType: deviceType,
-		deviceExperience: deviceExperience,
+		deviceOrder: deviceOrder,
+		firstDevice: fittsTest.firstDevice,
+		secondDevice: fittsTest.secondDevice,
+		mouseExperience: mouseExperience,
+		touchpadExperience: touchpadExperience,
 		computerUsage: computerUsage,
 		devicePreference: devicePreference,
 		startTime: new Date().toISOString(),
@@ -1270,7 +1318,8 @@ $('#startExperiment').click(function() {
 	
 	// Display participant info
 	$('#displayParticipantId').text(participantId);
-	$('#displayDeviceType').text(deviceType);
+	$('#displayPhase').text('Phase 1 of 2');
+	$('#displayCurrentDevice').text(fittsTest.currentDevice);
 	
 	// Hide form popup, show experiment
 	$('#studyForm').addClass('hidden');
@@ -1281,14 +1330,87 @@ $('#startExperiment').click(function() {
 	});
 });
 
+// NEW: Device access validation
+$('input[name="hasAccessToBoth"]').change(function() {
+	if ($(this).val() === 'No') {
+		$('#deviceAccessWarning').show();
+	} else {
+		$('#deviceAccessWarning').hide();
+	}
+});
+
 // NEW: Update trial counter display
 fittsTest.updateTrialCounter = function() {
 	d3.select('#trialCounter').text(this.totalTrials + ' / ' + this.maxTrials);
+	d3.select('#phaseLabel').text('Phase ' + this.currentPhase + ' of 2');
 	
 	// Update progress bar
 	var progress = (this.totalTrials / this.maxTrials) * 100;
 	d3.select('#trialProgress')
 		.style('width', progress + '%');
+};
+
+// NEW: Show device switch screen between phases
+fittsTest.showDeviceSwitchScreen = function() {
+	this.active = false;
+	this.removeTarget();
+	
+	// Disable the test area
+	testAreaSVG.style('pointer-events', 'none')
+		.style('opacity', 0.3);
+	
+	var nextDevice = this.secondDevice;
+	
+	// Show switch instruction
+	var switchMsg = d3.select('body').append('div')
+		.attr('class', 'device-switch-msg')
+		.html(
+			'<h2>Phase 1 Complete!</h2>' +
+			'<p style="font-size: 18px; margin: 20px 0;">You have completed 20 trials with your <strong>' + this.firstDevice + '</strong>.</p>' +
+			'<p style="font-size: 18px; margin: 20px 0; color: #FF5722;">Now please switch to your <strong>' + nextDevice + '</strong>.</p>' +
+			'<p style="margin: 20px 0;">Take a brief moment to get comfortable with the new device.</p>' +
+			'<button id="continuePhase2" style="font-size: 18px; padding: 15px 40px; background: #4CAF50; color: white; border: none; border-radius: 5px; cursor: pointer; margin-top: 20px;">Ready - Start Phase 2</button>'
+		)
+		.style('position', 'fixed')
+		.style('top', '50%')
+		.style('left', '50%')
+		.style('transform', 'translate(-50%, -50%)')
+		.style('background', 'white')
+		.style('padding', '40px')
+		.style('border', '3px solid #FF5722')
+		.style('border-radius', '15px')
+		.style('box-shadow', '0 8px 16px rgba(0,0,0,0.2)')
+		.style('z-index', '9999')
+		.style('text-align', 'center')
+		.style('min-width', '500px');
+	
+	var self = this;
+	$('#continuePhase2').click(function() {
+		// Update phase
+		self.currentPhase = 2;
+		self.currentDevice = self.secondDevice;
+		self.totalTrials = 0;
+		
+		// NEW: Create a separate dataset for Phase 2 (fresh visualization)
+		self.addDataSet();
+		
+		// Update displays
+		$('#displayPhase').text('Phase 2 of 2');
+		$('#displayCurrentDevice').text(self.currentDevice);
+		d3.select('#phaseLabel').text('Phase 2 of 2');
+		d3.select('#trialCounter').text('0 / 20');
+		d3.select('#trialProgress').style('width', '0%');
+		
+		// Remove message
+		switchMsg.remove();
+		
+		// Re-enable test area
+		testAreaSVG.style('pointer-events', 'all')
+			.style('opacity', 1);
+		
+		// Generate new target
+		self.generateTarget();
+	});
 };
 
 // NEW: Complete experiment and send data
@@ -1351,7 +1473,11 @@ fittsTest.sendToGoogleSheets = function() {
 				// Include calculated metrics
 				ID: trial.ID || null,  // Basic Index of Difficulty
 				IDe: trial.IDe || null,  // Effective Index of Difficulty
-				throughput: trial.throughput || null
+				throughput: trial.throughput || null,
+				// NEW: Within-subject fields
+				inputDevice: trial.inputDevice || '',
+				phase: trial.phase || 1,
+				trialInPhase: trial.trialInPhase || 0
 			});
 		}
 	}
@@ -1400,7 +1526,7 @@ fittsTest.downloadDataAsCSV = function() {
 	// First, update plots to calculate IDe and Throughput
 	this.updatePlots(this);
 	
-	var csv = 'DataSet,TrialNumber,Time(ms),Distance(px),Width(px),StartX,StartY,TargetX,TargetY,HitX,HitY,ID,IDe,Throughput\n';
+	var csv = 'DataSet,TrialNumber,Time(ms),Distance(px),Width(px),StartX,StartY,TargetX,TargetY,HitX,HitY,ID,IDe,Throughput,InputDevice,Phase,TrialInPhase\n';
 	
 	for (var key in this.data) {
 		var dataset = this.data[key];
@@ -1420,7 +1546,10 @@ fittsTest.downloadDataAsCSV = function() {
 				trial.hit.y.toFixed(2),
 				trial.ID ? trial.ID.toFixed(3) : '',
 				trial.IDe ? trial.IDe.toFixed(3) : '',
-				trial.throughput ? trial.throughput.toFixed(3) : ''
+				trial.throughput ? trial.throughput.toFixed(3) : '',
+				trial.inputDevice || '',
+				trial.phase || 1,
+				trial.trialInPhase || 0
 			].join(',') + '\n';
 		}
 	}
